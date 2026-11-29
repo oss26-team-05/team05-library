@@ -131,4 +131,63 @@ def dehaze_dark_channel(path: ImageInput, omega: float = 0.95) -> Image.Image:
         >>> img.mode
         'RGB'
     """
-    raise NotImplementedError
+    if not 0.0 <= omega <= 1.0:
+        raise ValueError("omega must be between 0.0 and 1.0")
+    img = _load_rgb(path)
+    hazy = np.asarray(img, dtype=np.float64) / 255.0
+
+    # 1. Dark channel: per-pixel minimum over RGB, then over a local patch.
+    dark = _min_filter(hazy.min(axis=2), _DEHAZE_PATCH_RADIUS)
+
+    # 2. Atmospheric light A: brightest input pixels among the top 0.1%
+    #    of the dark channel (the most haze-opaque region).
+    n_top = max(1, dark.size // 1000)
+    top = np.argpartition(dark.ravel(), -n_top)[-n_top:]
+    candidates = hazy.reshape(-1, 3)[top]
+    atmosphere = np.maximum(candidates[candidates.sum(axis=1).argmax()], 1e-6)
+
+    # 3. Transmission t(x) = 1 - omega * dark_channel(I / A), refined with
+    #    a guided filter so edges stay sharp (no blocky halos).
+    normalized_dark = _min_filter((hazy / atmosphere).min(axis=2), _DEHAZE_PATCH_RADIUS)
+    transmission = 1.0 - omega * normalized_dark
+    transmission = _guided_filter(hazy.mean(axis=2), transmission, radius=30, eps=1e-3)
+    transmission = np.clip(transmission, _DEHAZE_MIN_TRANSMISSION, 1.0)
+
+    # 4. Scene radiance J = (I - A) / t + A.
+    restored = (hazy - atmosphere) / transmission[..., None] + atmosphere
+    return Image.fromarray(np.clip(restored * 255.0, 0, 255).round().astype(np.uint8))
+
+
+_DEHAZE_PATCH_RADIUS = 7  # 15x15 patch, as in He et al. (2009)
+_DEHAZE_MIN_TRANSMISSION = 0.3  # lower bound t0; keeps dense fog from amplifying JPEG noise
+
+
+def _min_filter(arr: np.ndarray, radius: int) -> np.ndarray:
+    """Return the minimum over a (2r+1)x(2r+1) window, computed separably."""
+    for axis in (0, 1):
+        pad = [(0, 0), (0, 0)]
+        pad[axis] = (radius, radius)
+        padded = np.pad(arr, pad, mode="edge")
+        windows = np.lib.stride_tricks.sliding_window_view(padded, 2 * radius + 1, axis=axis)
+        arr = windows.min(axis=-1)
+    return arr
+
+
+def _box_mean(arr: np.ndarray, radius: int) -> np.ndarray:
+    """Return the mean over a (2r+1)x(2r+1) window using cumulative sums."""
+    size = 2 * radius + 1
+    padded = np.pad(arr, radius + 1, mode="edge")
+    summed = padded.cumsum(axis=0).cumsum(axis=1)
+    window = summed[size:, size:] - summed[:-size, size:] - summed[size:, :-size] + summed[:-size, :-size]
+    return window[: arr.shape[0], : arr.shape[1]] / (size * size)
+
+
+def _guided_filter(guide: np.ndarray, src: np.ndarray, radius: int, eps: float) -> np.ndarray:
+    """Edge-preserving smoothing of ``src`` guided by ``guide`` (He et al., 2010)."""
+    mean_g = _box_mean(guide, radius)
+    mean_s = _box_mean(src, radius)
+    cov_gs = _box_mean(guide * src, radius) - mean_g * mean_s
+    var_g = _box_mean(guide * guide, radius) - mean_g * mean_g
+    a = cov_gs / (var_g + eps)
+    b = mean_s - a * mean_g
+    return _box_mean(a, radius) * guide + _box_mean(b, radius)
