@@ -11,7 +11,7 @@
 TestPyPI를 통해 테스트 배포 버전을 설치할 수 있습니다:
 
 ```bash
-pip install -i [https://test.pypi.org/simple/](https://test.pypi.org/simple/) --extra-index-url [https://pypi.org/simple/](https://pypi.org/simple/) team05==0.1.0
+pip install -i https://test.pypi.org/simple/ --extra-index-url https://pypi.org/simple/ team05==0.1.0
 ```
 
 *(정식 PyPI 릴리즈 이후에는 `pip install team05`로 설치할 수 있습니다.)*
