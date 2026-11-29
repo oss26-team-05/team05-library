@@ -1,14 +1,43 @@
 """Core image preprocessing functions for ClearVision."""
 
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Union
+
 import numpy as np
 from PIL import Image
 
+ImageInput = Union[str, Path, Image.Image]
 
-def adjust_gamma(path: str, gamma: float = 0.5) -> Image.Image:
+
+def _load_rgb(image: ImageInput) -> Image.Image:
+    """Load an image from a file path or PIL Image and convert it to RGB.
+
+    Args:
+        image (str | Path | PIL.Image.Image): Path to an input image file or
+            an already opened PIL Image object.
+
+    Returns:
+        PIL.Image.Image: RGB image ready for preprocessing.
+
+    Raises:
+        TypeError: If ``image`` is not a path or ``PIL.Image.Image``.
+        FileNotFoundError: If the given file path does not exist.
+    """
+    if isinstance(image, Image.Image):
+        return image.convert("RGB")
+    if isinstance(image, (str, Path)):
+        return Image.open(image).convert("RGB")
+    raise TypeError("image must be a file path (str, Path) or PIL.Image.Image")
+
+
+def adjust_gamma(path: ImageInput, gamma: float = 0.5) -> Image.Image:
     """Adjust image brightness using non-linear gamma correction for low-light images.
 
     Args:
-        path (str): Path to the input image file.
+        path (str | Path | PIL.Image.Image): Path to the input image file or a
+            PIL Image object.
         gamma (float): Gamma correction factor. Values < 1.0 brighten dark regions.
 
     Returns:
@@ -16,7 +45,8 @@ def adjust_gamma(path: str, gamma: float = 0.5) -> Image.Image:
 
     Raises:
         ValueError: If ``gamma`` is not positive.
-        FileNotFoundError: If ``path`` does not exist.
+        TypeError: If ``path`` is not a valid path or ``PIL.Image.Image``.
+        FileNotFoundError: If ``path`` is a file path that does not exist.
 
     Examples:
         >>> img = adjust_gamma("samples/night.jpg", gamma=0.5)
@@ -25,19 +55,20 @@ def adjust_gamma(path: str, gamma: float = 0.5) -> Image.Image:
     """
     if gamma <= 0:
         raise ValueError("gamma must be positive")
-    img = Image.open(path).convert("RGB")
+    img = _load_rgb(path)
     arr = np.asarray(img, dtype=np.float32) / 255.0
     corrected = np.clip((arr ** gamma) * 255.0, 0, 255).astype(np.uint8)
     return Image.fromarray(corrected)
 
 
 def apply_clahe(
-    path: str, clip_limit: float = 2.0, tile_grid_size: tuple[int, int] = (8, 8)
+    path: ImageInput, clip_limit: float = 2.0, tile_grid_size: tuple[int, int] = (8, 8)
 ) -> Image.Image:
     """Enhance local contrast using Contrast Limited Adaptive Histogram Equalization.
 
     Args:
-        path (str): Path to the input image file.
+        path (str | Path | PIL.Image.Image): Path to the input image file or a
+            PIL Image object.
         clip_limit (float): Threshold for contrast limiting to prevent noise amplification.
         tile_grid_size (tuple[int, int]): Size of grid for histogram equalization.
 
@@ -56,12 +87,13 @@ def apply_clahe(
 
 
 def denoise_bilateral(
-    path: str, d: int = 9, sigma_color: float = 75.0, sigma_space: float = 75.0
+    path: ImageInput, d: int = 9, sigma_color: float = 75.0, sigma_space: float = 75.0
 ) -> Image.Image:
     """Reduce high-frequency sensor noise while preserving sharp edges.
 
     Args:
-        path (str): Path to the input image file.
+        path (str | Path | PIL.Image.Image): Path to the input image file or a
+            PIL Image object.
         d (int): Diameter of each pixel neighborhood used during filtering.
         sigma_color (float): Filter sigma in the color space.
         sigma_space (float): Filter sigma in the coordinate space.
@@ -80,11 +112,12 @@ def denoise_bilateral(
     raise NotImplementedError
 
 
-def dehaze_dark_channel(path: str, omega: float = 0.95) -> Image.Image:
+def dehaze_dark_channel(path: ImageInput, omega: float = 0.95) -> Image.Image:
     """Remove haze and atmospheric scattering using Dark Channel Prior.
 
     Args:
-        path (str): Path to the input hazy image file.
+        path (str | Path | PIL.Image.Image): Path to the input hazy image file
+            or a PIL Image object.
         omega (float): Haze removal retention factor between 0.0 and 1.0.
 
     Returns:
