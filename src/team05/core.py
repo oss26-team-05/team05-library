@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Union
 
+import cv2
 import numpy as np
 from PIL import Image
 
@@ -83,7 +84,25 @@ def apply_clahe(
         >>> img.size[0] > 0
         True
     """
-    raise NotImplementedError
+    if clip_limit <= 0:
+        raise ValueError("clip_limit must be positive")
+
+    img = _load_rgb(path)
+    arr = np.asarray(img, dtype=np.uint8)
+
+    lab = cv2.cvtColor(arr, cv2.COLOR_RGB2LAB)
+    l, a, b = cv2.split(lab)
+
+    clahe = cv2.createCLAHE(
+        clipLimit=clip_limit,
+        tileGridSize=tile_grid_size
+    )
+    l = clahe.apply(l)
+
+    enhanced_lab = cv2.merge((l, a, b))
+    enhanced_rgb = cv2.cvtColor(enhanced_lab, cv2.COLOR_LAB2RGB)
+
+    return Image.fromarray(enhanced_rgb)
 
 
 def denoise_bilateral(
