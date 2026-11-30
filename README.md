@@ -30,6 +30,7 @@ restored_img.save("samples/night_restored.jpg")
 
 - `Pillow>=10` (MIT-CMU License) — 이미지 파일 입출력 및 포맷 변환
 - `numpy>=1.26` (BSD 3-Clause License) — 픽셀 배열 연산 및 수치 처리
+- `opencv-python-headless>=4.8` (Apache 2.0 License) — CLAHE 및 양방향 필터 이미지 처리
 
 ## 5. Tests
 
