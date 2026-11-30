@@ -128,7 +128,19 @@ def denoise_bilateral(
         >>> img.mode
         'RGB'
     """
-    raise NotImplementedError
+    if d <= 0:
+        raise ValueError("d must be a positive integer")
+
+    import cv2
+
+    img = _load_rgb(path)
+    arr = np.asarray(img, dtype=np.uint8)
+
+    bgr = cv2.cvtColor(arr, cv2.COLOR_RGB2BGR)
+    denoised_bgr = cv2.bilateralFilter(bgr, d, sigma_color, sigma_space)
+    denoised_rgb = cv2.cvtColor(denoised_bgr, cv2.COLOR_BGR2RGB)
+
+    return Image.fromarray(denoised_rgb)
 
 
 def dehaze_dark_channel(path: ImageInput, omega: float = 0.95) -> Image.Image:
