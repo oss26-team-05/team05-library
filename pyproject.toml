@@ -13,7 +13,7 @@ authors = [{ name = "Team 05" }]
 dependencies = [
     "Pillow>=10",
     "numpy>=1.26",
-    "opencv-python-headless",
+    "opencv-python-headless>=4.8",
 ]
 classifiers = [
     "Programming Language :: Python :: 3",
