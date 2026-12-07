@@ -162,6 +162,31 @@ def dehaze_dark_channel(path: ImageInput, omega: float = 0.95) -> Image.Image:
         >>> img.mode
         'RGB'
     """
+    raise NotImplementedError
+
+def measure_brightness(path: ImageInput) -> float:
+    """Measure the average perceived brightness of an image.
+
+    Args:
+        path (str | Path | PIL.Image.Image): Path to the input image file or a
+            PIL Image object.
+
+    Returns:
+        float: Mean luminance value in the range [0.0, 255.0].
+
+    Raises:
+        TypeError: If ``path`` is not a valid path or ``PIL.Image.Image``.
+        FileNotFoundError: If ``path`` is a file path that does not exist.
+
+    Examples:
+        >>> brightness = measure_brightness("samples/night.jpg")
+        >>> 0.0 <= brightness <= 255.0
+        True
+    """
+    img = _load_rgb(path)
+    arr = np.asarray(img, dtype=np.float64)
+    luminance = 0.299 * arr[..., 0] + 0.587 * arr[..., 1] + 0.114 * arr[..., 2]
+    return float(np.mean(luminance))
     if not 0.0 <= omega <= 1.0:
         raise ValueError("omega must be between 0.0 and 1.0")
     img = _load_rgb(path)
