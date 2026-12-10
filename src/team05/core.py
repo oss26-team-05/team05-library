@@ -214,6 +214,66 @@ def measure_brightness(path: ImageInput) -> float:
     return float(np.mean(luminance))
 
 
+def analyze_image(path: ImageInput) -> dict[str, float]:
+    """Measure brightness, contrast, noise and haze to describe image quality.
+
+    Each value is linked to the preprocessing function that fixes it:
+    low ``brightness`` → ``adjust_gamma``, low ``contrast`` → ``apply_clahe``,
+    high ``noise`` → ``denoise_bilateral``, high ``haze`` → ``dehaze_dark_channel``.
+
+    Args:
+        path (str | Path | PIL.Image.Image): Path to the input image file or a
+            PIL Image object.
+
+    Returns:
+        dict[str, float]: Measured values with the following keys.
+
+        - ``brightness``: Mean luminance in [0.0, 255.0] (same as ``measure_brightness``).
+        - ``contrast``: Standard deviation of luminance in [0.0, 127.5].
+        - ``noise``: Estimated standard deviation of noise on the 0–255 scale
+          (Immerkær, 1996).
+        - ``haze``: Mean of the dark channel in [0.0, 1.0]. Very bright scenes
+          such as snow or overexposed photos also score high.
+
+    Raises:
+        TypeError: If ``path`` is not a valid path or ``PIL.Image.Image``.
+        FileNotFoundError: If ``path`` is a file path that does not exist.
+
+    Examples:
+        >>> stats = analyze_image("samples/foggy.jpg")
+        >>> sorted(stats)
+        ['brightness', 'contrast', 'haze', 'noise']
+    """
+    img = _load_rgb(path)
+    rgb = np.asarray(img, dtype=np.float64)
+    luminance = 0.299 * rgb[..., 0] + 0.587 * rgb[..., 1] + 0.114 * rgb[..., 2]
+    dark_channel = _min_filter(rgb.min(axis=2) / 255.0, _DEHAZE_PATCH_RADIUS)
+    return {
+        "brightness": measure_brightness(img),
+        "contrast": float(luminance.std()),
+        "noise": _estimate_noise(luminance),
+        "haze": float(dark_channel.mean()),
+    }
+
+
+def _estimate_noise(gray: np.ndarray) -> float:
+    """Estimate the noise standard deviation of a grayscale image (Immerkær, 1996).
+
+    A 3x3 Laplacian-difference kernel cancels smooth regions and edges, so the
+    remaining response is mostly noise.
+    """
+    height, width = gray.shape
+    if height < 3 or width < 3:
+        return 0.0
+    # Kernel [[1, -2, 1], [-2, 4, -2], [1, -2, 1]] applied with array slicing.
+    response = (
+        gray[:-2, :-2] - 2 * gray[:-2, 1:-1] + gray[:-2, 2:]
+        - 2 * gray[1:-1, :-2] + 4 * gray[1:-1, 1:-1] - 2 * gray[1:-1, 2:]
+        + gray[2:, :-2] - 2 * gray[2:, 1:-1] + gray[2:, 2:]
+    )
+    return float(np.sqrt(np.pi / 2) * np.abs(response).sum() / (6 * (width - 2) * (height - 2)))
+
+
 _DEHAZE_PATCH_RADIUS = 7  # 15x15 patch, as in He et al. (2009)
 _DEHAZE_MIN_TRANSMISSION = 0.3  # lower bound t0; keeps dense fog from amplifying JPEG noise
 

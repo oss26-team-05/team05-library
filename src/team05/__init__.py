@@ -2,6 +2,7 @@
 
 from .core import (
     adjust_gamma,
+    analyze_image,
     apply_clahe,
     dehaze_dark_channel,
     denoise_bilateral,
@@ -12,4 +13,5 @@ __all__ = [
     "apply_clahe",
     "denoise_bilateral",
     "dehaze_dark_channel",
+    "analyze_image",
 ]
