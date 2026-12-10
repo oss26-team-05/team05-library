@@ -6,6 +6,7 @@ from .core import (
     apply_clahe,
     dehaze_dark_channel,
     denoise_bilateral,
+    recommend_pipeline,
 )
 
 __all__ = [
@@ -14,4 +15,5 @@ __all__ = [
     "denoise_bilateral",
     "dehaze_dark_channel",
     "analyze_image",
+    "recommend_pipeline",
 ]
