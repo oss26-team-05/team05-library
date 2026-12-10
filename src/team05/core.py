@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 from typing import Union
+from typing import Any, Union
 
 import cv2
 import numpy as np
@@ -254,6 +255,91 @@ def analyze_image(path: ImageInput) -> dict[str, float]:
         "noise": _estimate_noise(luminance),
         "haze": float(dark_channel.mean()),
     }
+def recommend_pipeline(path: ImageInput) -> list[dict[str, Any]]:
+    """Recommend preprocessing functions and parameters from image metrics.
+
+    Uses :func:`analyze_image` to inspect brightness, contrast, noise, and haze,
+    then returns an ordered list of recommended steps following the pipeline
+    order defined in ``docs/proposal.md``.
+
+    Args:
+        path (str | Path | PIL.Image.Image): Path to the input image file or a
+            PIL Image object.
+
+    Returns:
+        list[dict[str, Any]]: Ordered recommendations where each item has
+            ``func`` (function name), ``params`` (keyword argument dict), and
+            ``reason`` (human-readable explanation with measured value).
+            Returns an empty list if no enhancement is needed.
+
+    Raises:
+        TypeError: If ``path`` is not a valid path or ``PIL.Image.Image``.
+        FileNotFoundError: If ``path`` is a file path that does not exist.
+
+    Examples:
+        >>> recs = recommend_pipeline("samples/night.jpg")
+        >>> isinstance(recs, list)
+        True
+    """
+    metrics = analyze_image(path)
+    brightness = metrics["brightness"]
+    contrast = metrics["contrast"]
+    noise = metrics["noise"]
+    haze = metrics["haze"]
+
+    recommendations: list[dict[str, Any]] = []
+
+    # 1. 저조도 밝기 보정: 평균 밝기를 중간(0.5)으로 맞추는 감마 추정 (0.3~1.0 제한)
+    if brightness < 90.0:
+        ratio = max(brightness / 255.0, 1e-3)
+        raw_gamma = float(np.log(0.5) / np.log(ratio))
+        gamma = round(max(0.3, min(1.0, raw_gamma)), 2)
+        recommendations.append(
+            {
+                "func": "adjust_gamma",
+                "params": {"gamma": gamma},
+                "reason": f"평균 밝기 {brightness:.1f}/255 (기준 90 미만)",
+            }
+        )
+
+    # 2. 국소 대비 개선: 휘도 표준편차가 낮을수록 clip_limit을 2.0~4.0 범위로 상향
+    if contrast < 40.0:
+        clip_limit = round(min(4.0, max(2.0, 4.0 - (contrast / 40.0) * 2.0)), 2)
+        recommendations.append(
+            {
+                "func": "apply_clahe",
+                "params": {"clip_limit": clip_limit, "tile_grid_size": (8, 8)},
+                "reason": f"휘도 대비(표준편차) {contrast:.1f} (기준 40 미만)",
+            }
+        )
+
+    # 3. 노이즈 제거: Immerkær 추정치(0~255 스케일)에 비례해 sigma_color 설정
+    if noise >= 3.0:
+        sigma_color = round(min(120.0, max(25.0, noise * 10.0)), 1)
+        recommendations.append(
+            {
+                "func": "denoise_bilateral",
+                "params": {
+                    "d": 9,
+                    "sigma_color": sigma_color,
+                    "sigma_space": sigma_color,
+                },
+                "reason": f"추정 노이즈 {noise:.2f} (기준 3.0 이상)",
+            }
+        )
+
+    # 4. 안개 제거: 다크 채널 평균이 높고 너무 어둡거나 과노출이 아닌 경우
+    if haze >= 0.35 and 60.0 <= brightness <= 215.0:
+        omega = round(min(0.95, max(0.80, 0.80 + (haze - 0.35) * 0.3)), 2)
+        recommendations.append(
+            {
+                "func": "dehaze_dark_channel",
+                "params": {"omega": omega},
+                "reason": f"다크 채널 평균(안개 지수) {haze:.2f} (기준 0.35 이상)",
+            }
+        )
+
+    return recommendations
 
 
 def _estimate_noise(gray: np.ndarray) -> float:
