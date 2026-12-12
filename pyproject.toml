@@ -3,7 +3,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "team05"
+name = "clearvision-team05"
 version = "0.1.0"
 description = "Low-light and adverse weather image preprocessing library (ClearVision)"
 readme = "README.md"

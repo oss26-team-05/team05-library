@@ -8,13 +8,11 @@
 
 ## 2. Installation
 
-TestPyPI를 통해 테스트 배포 버전을 설치할 수 있습니다:
+PyPI를 통해 정식 릴리즈 버전을 설치할 수 있습니다:
 
 ```bash
-pip install -i https://test.pypi.org/simple/ --extra-index-url https://pypi.org/simple/ team05==0.1.0
+pip install clearvision-team05
 ```
-
-*(정식 PyPI 릴리즈 이후에는 `pip install team05`로 설치할 수 있습니다.)*
 
 ## 3. Quick start
 
@@ -34,7 +32,10 @@ restored_img.save("samples/night_restored.jpg")
 
 ## 5. Tests
 
-TODO
+```bash
+pip install -e . pytest
+pytest
+```
 
 ## 6. Documentation
 
@@ -43,7 +44,9 @@ TODO
 
 ## 7. Release
 
-TODO
+- **v0.1.0** — 첫 정식 릴리즈 (`pyproject.toml`, Git tag `v0.1.0`, PyPI `clearvision-team05`)
+- GitHub Releases: https://github.com/oss26-team-05/team05-library/releases
+- PyPI: https://pypi.org/project/clearvision-team05/
 
 ## 8. Team
 
