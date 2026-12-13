@@ -24,6 +24,15 @@ restored_img = adjust_gamma("samples/night.jpg", gamma=0.5)
 restored_img.save("samples/night_restored.jpg")
 ```
 
+### 함수별 전처리 예시 (Before / After)
+
+| 함수 | Before (원본) | After (보정 후) |
+| :--- | :---: | :---: |
+| **`adjust_gamma(img, gamma=0.45)`**<br>저조도 밝기 보정 | ![gamma before](assets/gamma_before.jpg) | ![gamma after](assets/gamma_after.jpg) |
+| **`apply_clahe(img, clip_limit=3.5)`**<br>국소 대비 개선 | ![clahe before](assets/clahe_before.jpg) | ![clahe after](assets/clahe_after.jpg) |
+| **`denoise_bilateral(img, d=9, sigma_color=75.0)`**<br>양방향 필터 노이즈 제거 | ![denoise before](assets/denoise_before.jpg) | ![denoise after](assets/denoise_after.jpg) |
+| **`dehaze_dark_channel(img, omega=0.85)`**<br>다크 채널 안개 제거 | ![dehaze before](assets/dehaze_before.jpg) | ![dehaze after](assets/dehaze_after.jpg) |
+
 ## 4. Dependencies
 
 - `Pillow>=10` (MIT-CMU License) — 이미지 파일 입출력 및 포맷 변환
